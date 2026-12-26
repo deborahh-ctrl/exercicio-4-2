@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import sys
 
 from mcp import ClientSession, StdioServerParameters
@@ -24,9 +25,10 @@ def _extrair(resultado, esperado):
     return itens[0]
 
 
-async def main() -> dict:
+async def main(errlog) -> dict:
     params = StdioServerParameters(command=sys.executable, args=["servidor_mcp.py"])
-    async with stdio_client(params) as (read, write):
+    # errlog: o stderr do servidor vai para o lixo, para nao misturar com o JSON
+    async with stdio_client(params, errlog=errlog) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
 
@@ -44,4 +46,8 @@ async def main() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(asyncio.run(main())))
+    with open(os.devnull, "w") as lixo:
+        resultado = asyncio.run(main(lixo))
+    sys.stdout.write(json.dumps(resultado) + "\n")
+    sys.stdout.flush()
+    os._exit(0)  # encerra na hora, sem esperar processos filhos
